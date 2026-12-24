@@ -1,0 +1,1442 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Saraswathy College of Engineering and Technology - Attendance Management</title>
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        navy: '#173B70',
+                        royal: '#2563EB',
+                        skyb: '#38BDF8',
+                        ice: '#E0F2FE'
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif']
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <!-- jsPDF & AutoTable -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+    <!-- SheetJS -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <!-- Firebase Compat SDK -->
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+
+    <style>
+        body {
+            font-family: 'Inter', system-ui, sans-serif;
+            background: linear-gradient(135deg, #E0F2FE 0%, #F0F9FF 45%, #DBEAFE 100%);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* Floating Blue Bubbles Background */
+        .bubble-bg {
+            position: fixed;
+            inset: 0;
+            overflow: hidden;
+            pointer-events: none;
+            z-index: 0;
+        }
+        .bubble {
+            position: absolute;
+            bottom: -180px;
+            border-radius: 50%;
+            background: radial-gradient(circle at 30% 30%, rgba(255,255,255,0.85), rgba(56,189,248,0.28) 55%, rgba(37,99,235,0.16) 100%);
+            box-shadow: inset 0 0 24px rgba(255,255,255,0.65), 0 8px 32px rgba(37,99,235,0.12);
+            animation: floatUp linear infinite;
+        }
+        .bubble:nth-child(1) { width: 120px; height: 120px; left: 6%; animation-duration: 24s; animation-delay: 0s; }
+        .bubble:nth-child(2) { width: 70px; height: 70px; left: 22%; animation-duration: 18s; animation-delay: 4s; }
+        .bubble:nth-child(3) { width: 180px; height: 180px; left: 48%; animation-duration: 30s; animation-delay: 2s; }
+        .bubble:nth-child(4) { width: 95px; height: 95px; left: 72%; animation-duration: 21s; animation-delay: 6s; }
+        .bubble:nth-child(5) { width: 140px; height: 140px; left: 88%; animation-duration: 27s; animation-delay: 1s; }
+        .bubble:nth-child(6) { width: 55px; height: 55px; left: 36%; animation-duration: 16s; animation-delay: 8s; }
+
+        @keyframes floatUp {
+            0% { transform: translateY(0) scale(1); opacity: 0.7; }
+            50% { transform: translateY(-55vh) translateX(18px) scale(1.06); opacity: 0.55; }
+            100% { transform: translateY(-120vh) translateX(-14px) scale(0.95); opacity: 0; }
+        }
+
+        /* Glassmorphic Blue Bubble Cards */
+        .bubble-card {
+            background: rgba(255, 255, 255, 0.78);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.9);
+            border-radius: 24px;
+            box-shadow: 0 10px 30px rgba(37, 99, 235, 0.12);
+        }
+
+        .bubble-btn {
+            border-radius: 9999px;
+            transition: transform 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+        }
+        .bubble-btn:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(37, 99, 235, 0.22);
+        }
+        .bubble-btn:active:not(:disabled) {
+            transform: translateY(0);
+        }
+
+        .bubble-input {
+            border-radius: 9999px;
+            background: rgba(255,255,255,0.88);
+            border: 1px solid #bfdbfe;
+            transition: box-shadow 0.2s ease, border-color 0.2s ease;
+        }
+        .bubble-input:focus {
+            outline: none;
+            border-color: #2563EB;
+            box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.25);
+        }
+
+        .sidebar-glass {
+            background: linear-gradient(180deg, rgba(23,59,112,0.96) 0%, rgba(37,99,235,0.92) 100%);
+            backdrop-filter: blur(14px);
+            box-shadow: 8px 0 30px rgba(23, 59, 112, 0.18);
+        }
+
+        .fade-in { animation: fadeIn 0.25s ease-out; }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: rgba(224, 242, 254, 0.5); }
+        ::-webkit-scrollbar-thumb { background: rgba(37, 99, 235, 0.35); border-radius: 9999px; }
+
+        @media print {
+            body * { visibility: hidden; }
+            #print-area, #print-area * { visibility: visible; }
+            #print-area { position: absolute; left: 0; top: 0; width: 100%; background: #fff; padding: 20px; }
+            .bubble-bg, .no-print { display: none !important; }
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased">
+
+    <!-- Animated Blue Bubbles Background -->
+    <div class="bubble-bg">
+        <div class="bubble"></div><div class="bubble"></div><div class="bubble"></div>
+        <div class="bubble"></div><div class="bubble"></div><div class="bubble"></div>
+    </div>
+
+    <!-- Toast Container -->
+    <div id="toast-container" class="fixed top-4 right-4 z-[9999] flex flex-col gap-2 max-w-sm w-full px-4 sm:px-0 pointer-events-none"></div>
+
+    <!-- Modal Overlay -->
+    <div id="modal-overlay" class="fixed inset-0 bg-[#173B70]/40 backdrop-blur-sm z-[100] hidden items-center justify-center p-4">
+        <div id="modal-box" class="bubble-card max-w-lg w-full overflow-hidden fade-in bg-white/95"></div>
+    </div>
+
+    <!-- ==================== AUTH SCREEN (LOGIN / FIRST-TIME ADMIN SETUP) ==================== -->
+    <div id="auth-screen" class="relative z-10 min-h-screen flex items-center justify-center p-4">
+        <div class="w-full max-w-md bubble-card overflow-hidden fade-in">
+            <div class="bg-gradient-to-br from-[#173B70] via-[#2563EB] to-[#38BDF8] px-6 py-8 text-center text-white">
+                <div class="w-16 h-16 bg-white/20 backdrop-blur rounded-full flex items-center justify-center mx-auto mb-3 border border-white/40 shadow-lg">
+                    <i class="fa-solid fa-graduation-cap text-3xl text-white"></i>
+                </div>
+                <h1 class="text-lg sm:text-xl font-bold leading-snug">Saraswathy College of Engineering and Technology</h1>
+                <p id="auth-subtitle" class="text-sky-100 text-xs sm:text-sm mt-1">Student Attendance Management System</p>
+            </div>
+
+            <div class="p-6 sm:p-8">
+                <!-- Live Firebase Connection Pill -->
+                <div class="flex items-center justify-center gap-2 text-xs font-medium px-3 py-1.5 rounded-full bg-sky-50 border border-sky-200 text-slate-700 mb-5">
+                    <span id="auth-db-dot" class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
+                    <span id="auth-db-text">Connecting to Firebase...</span>
+                </div>
+
+                <!-- Standard Login Form -->
+                <form id="login-form" class="space-y-4 hidden">
+                    <div>
+                        <label class="block text-xs font-semibold text-[#173B70] uppercase tracking-wider mb-1.5 pl-2">Username</label>
+                        <div class="relative">
+                            <i class="fa-solid fa-user absolute left-4 top-1/2 -translate-y-1/2 text-[#2563EB]"></i>
+                            <input id="login-username" type="text" required placeholder="Enter username" class="bubble-input w-full pl-11 pr-4 py-2.5 text-sm">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-[#173B70] uppercase tracking-wider mb-1.5 pl-2">Password</label>
+                        <div class="relative">
+                            <i class="fa-solid fa-lock absolute left-4 top-1/2 -translate-y-1/2 text-[#2563EB]"></i>
+                            <input id="login-password" type="password" required placeholder="Enter password" class="bubble-input w-full pl-11 pr-10 py-2.5 text-sm">
+                            <button type="button" onclick="togglePwd('login-password', this)" class="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-[#2563EB]">
+                                <i class="fa-regular fa-eye"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <button type="submit" class="bubble-btn w-full bg-gradient-to-r from-[#173B70] to-[#2563EB] text-white font-semibold py-2.5 shadow-lg shadow-blue-500/25 flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-right-to-bracket"></i> Sign In
+                    </button>
+                </form>
+
+                <!-- First-Time Admin Setup Form (shown only when Firebase /users is empty) -->
+                <form id="setup-admin-form" class="space-y-4 hidden">
+                    <div class="bg-sky-50 border border-sky-200 rounded-2xl p-3 text-xs text-[#173B70]">
+                        <strong>First-Time Setup:</strong> No users exist in Firebase yet. Create your primary <strong>Admin</strong> account to get started.
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-[#173B70] uppercase mb-1 pl-2">Admin Full Name</label>
+                        <input id="setup-name" type="text" required placeholder="e.g., Principal / HOD" class="bubble-input w-full px-4 py-2.5 text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-[#173B70] uppercase mb-1 pl-2">Username</label>
+                        <input id="setup-username" type="text" required placeholder="Choose admin username" class="bubble-input w-full px-4 py-2.5 text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-[#173B70] uppercase mb-1 pl-2">Password</label>
+                        <input id="setup-password" type="password" required minlength="4" placeholder="Create password" class="bubble-input w-full px-4 py-2.5 text-sm">
+                    </div>
+                    <button type="submit" class="bubble-btn w-full bg-gradient-to-r from-[#2563EB] to-[#38BDF8] text-white font-semibold py-2.5 shadow-lg shadow-sky-400/30 flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-user-shield"></i> Create Admin Account
+                    </button>
+                </form>
+
+                <!-- Firebase Error State -->
+                <div id="auth-error-box" class="hidden bg-rose-50 border border-rose-200 rounded-2xl p-4 text-xs text-rose-700 space-y-2">
+                    <p class="font-bold"><i class="fa-solid fa-triangle-exclamation mr-1"></i> Cannot connect to Firebase</p>
+                    <p id="auth-error-msg">Check your Realtime Database rules and internet connection.</p>
+                    <button onclick="bootstrapFirebase()" class="bubble-btn px-4 py-1.5 bg-rose-600 text-white font-semibold">Retry Connection</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== MAIN APPLICATION SHELL ==================== -->
+    <div id="app-shell" class="hidden relative z-10 min-h-screen flex">
+
+        <!-- Mobile Backdrop -->
+        <div id="sidebar-backdrop" onclick="toggleSidebar(false)" class="fixed inset-0 bg-[#173B70]/40 backdrop-blur-xs z-40 hidden lg:hidden"></div>
+
+        <!-- Sidebar -->
+        <aside id="sidebar" class="sidebar-glass fixed lg:sticky top-0 left-0 z-50 h-screen w-64 text-white flex flex-col transition-transform duration-200 -translate-x-full lg:translate-x-0 shrink-0 rounded-r-[28px] lg:rounded-r-none">
+            <div class="p-5 border-b border-white/15 flex items-center justify-between gap-2">
+                <div class="flex items-center gap-3 min-w-0">
+                    <div class="w-10 h-10 bg-white/20 rounded-full flex items-center justify-center border border-white/30 shrink-0">
+                        <i class="fa-solid fa-graduation-cap text-xl"></i>
+                    </div>
+                    <div class="min-w-0">
+                        <h2 class="text-sm font-bold truncate">SCET Portal</h2>
+                        <p class="text-[11px] text-sky-200 truncate">Attendance System</p>
+                    </div>
+                </div>
+                <button onclick="toggleSidebar(false)" class="lg:hidden text-white/80 hover:text-white p-1">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <nav id="sidebar-nav" class="flex-1 overflow-y-auto py-3 px-3 space-y-1 text-sm"></nav>
+
+            <div class="p-4 border-t border-white/15 bg-black/10">
+                <div class="flex items-center gap-3">
+                    <div id="sidebar-avatar" class="w-9 h-9 rounded-full bg-[#38BDF8] text-[#173B70] font-bold flex items-center justify-center text-sm shrink-0">A</div>
+                    <div class="min-w-0 flex-1">
+                        <p id="sidebar-user-name" class="text-xs font-semibold truncate">Admin</p>
+                        <p id="sidebar-user-role" class="text-[10px] text-sky-200 uppercase tracking-wider">Admin</p>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Column -->
+        <div class="flex-1 flex flex-col min-w-0">
+            <!-- Top Header -->
+            <header class="sticky top-0 z-30 mx-3 sm:mx-5 mt-3 mb-1 px-4 sm:px-6 py-3 bubble-card flex items-center justify-between gap-3 no-print">
+                <div class="flex items-center gap-3 min-w-0">
+                    <button onclick="toggleSidebar(true)" class="lg:hidden w-9 h-9 rounded-full bg-sky-100 text-[#173B70] flex items-center justify-center">
+                        <i class="fa-solid fa-bars"></i>
+                    </button>
+                    <div class="min-w-0">
+                        <h1 id="page-title" class="text-sm sm:text-lg font-bold text-[#173B70] truncate">Student Attendance Dashboard</h1>
+                        <p class="text-[11px] text-slate-500 hidden sm:block truncate">Saraswathy College of Engineering and Technology</p>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-2 sm:gap-3">
+                    <div class="relative hidden md:block">
+                        <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-[#2563EB] text-xs"></i>
+                        <input id="global-search" type="text" placeholder="Search students..."
+                            oninput="handleGlobalSearch(this.value)"
+                            class="bubble-input pl-9 pr-4 py-1.5 text-xs w-48 lg:w-60">
+                    </div>
+
+                    <div id="db-pill" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0">
+                        <span id="db-dot" class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                        <span id="db-label" class="hidden sm:inline">Connected to Firebase</span>
+                    </div>
+
+                    <span id="header-role" class="hidden sm:inline-block px-3 py-1.5 rounded-full text-[11px] font-bold bg-[#173B70] text-white uppercase">ADMIN</span>
+                </div>
+            </header>
+
+            <!-- Content -->
+            <main id="main-content" class="flex-1 p-3 sm:p-5 max-w-[1600px] w-full mx-auto"></main>
+
+            <footer class="px-6 py-3 text-center text-xs text-slate-500 no-print">
+                &copy; 2026 Saraswathy College of Engineering and Technology &bull; Powered by Firebase Realtime Database
+            </footer>
+        </div>
+    </div>
+
+    <!-- Print Container -->
+    <div id="print-area" class="hidden"></div>
+
+    <script>
+        /* =====================================================================
+         * 1. FIREBASE CONFIGURATION (LIVE REALTIME DATABASE ONLY - NO MOCK DATA)
+         * ===================================================================== */
+        const firebaseConfig = {
+            apiKey: "AIzaSyC-afQjMcjHpz93sX8DrJqlhCwrxzdRRPE",
+            authDomain: "attebd-69beb.firebaseapp.com",
+            databaseURL: "https://attebd-69beb-default-rtdb.asia-southeast1.firebasedatabase.app",
+            projectId: "attebd-69beb",
+            storageBucket: "attebd-69beb.firebasestorage.app",
+            messagingSenderId: "346161337895",
+            appId: "1:346161337895:web:f0df9634b4398e25176002",
+            measurementId: "G-FL6VTM13XG"
+        };
+
+        let db = null;
+        let isConnected = false;
+
+        // Live in-memory mirror of Firebase nodes (starts completely EMPTY)
+        const state = {
+            users: {},
+            departments: {},
+            students: {},
+            attendance: {}, // Nested: attendance[date][studentId] = { ... }
+            audit_logs: {},
+            currentUser: null,
+            activeView: 'dashboard',
+            studentPage: 1,
+            studentPerPage: 8,
+            studentFilters: { search: '', dept: '', year: '', section: '' },
+            markContext: { date: '', dept: '', year: '1st', section: 'A', authorizedEdit: false, editReason: '', statuses: {} },
+            reportFilters: { type: 'daily', startDate: '', endDate: '', dept: '', year: '', section: '', sortBy: 'date', sortOrder: 'desc' }
+        };
+
+        let charts = {};
+
+        /* =====================================================================
+         * 2. HELPERS
+         * ===================================================================== */
+        function getTodayStr() {
+            const d = new Date();
+            return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        }
+
+        function formatDisplayDate(dateStr) {
+            if (!dateStr) return '—';
+            const d = new Date(dateStr + 'T00:00:00');
+            return d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+        }
+
+        function escapeHtml(str) {
+            return String(str ?? '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+        }
+
+        function hashPassword(str) {
+            let h = 5381;
+            for (let i = 0; i < str.length; i++) h = ((h << 5) + h) + str.charCodeAt(i);
+            return 'scet_' + (h >>> 0).toString(16);
+        }
+
+        function showToast(msg, type = 'success') {
+            const box = document.getElementById('toast-container');
+            const styles = {
+                success: 'bg-emerald-600 text-white',
+                error: 'bg-rose-600 text-white',
+                warning: 'bg-amber-500 text-white',
+                info: 'bg-[#2563EB] text-white'
+            };
+            const el = document.createElement('div');
+            el.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-full shadow-xl text-xs sm:text-sm font-medium fade-in ${styles[type] || styles.info}`;
+            el.innerHTML = `<i class="fa-solid ${type==='error'?'fa-circle-exclamation':type==='warning'?'fa-triangle-exclamation':'fa-circle-check'}"></i><span>${escapeHtml(msg)}</span>`;
+            box.appendChild(el);
+            setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity .25s'; setTimeout(() => el.remove(), 250); }, 3500);
+        }
+
+        function openModal(html) {
+            document.getElementById('modal-box').innerHTML = html;
+            const ov = document.getElementById('modal-overlay');
+            ov.classList.remove('hidden');
+            ov.classList.add('flex');
+        }
+
+        function closeModal() {
+            const ov = document.getElementById('modal-overlay');
+            ov.classList.add('hidden');
+            ov.classList.remove('flex');
+        }
+
+        function confirmModal(title, msg, onConfirm, btnLabel = 'Delete') {
+            openModal(`
+                <div class="p-6 space-y-4">
+                    <h3 class="text-base font-bold text-[#173B70]">${escapeHtml(title)}</h3>
+                    <p class="text-sm text-slate-600">${escapeHtml(msg)}</p>
+                    <div class="flex justify-end gap-2 pt-2">
+                        <button onclick="closeModal()" class="bubble-btn px-4 py-2 text-xs font-semibold bg-slate-100 text-slate-700">Cancel</button>
+                        <button id="m-confirm-btn" class="bubble-btn px-5 py-2 text-xs font-semibold bg-rose-600 text-white">${escapeHtml(btnLabel)}</button>
+                    </div>
+                </div>
+            `);
+            document.getElementById('m-confirm-btn').onclick = () => { closeModal(); onConfirm(); };
+        }
+
+        function togglePwd(id, btn) {
+            const inp = document.getElementById(id);
+            const show = inp.type === 'password';
+            inp.type = show ? 'text' : 'password';
+            btn.innerHTML = show ? '<i class="fa-regular fa-eye-slash"></i>' : '<i class="fa-regular fa-eye"></i>';
+        }
+
+        function toggleSidebar(open) {
+            const sb = document.getElementById('sidebar');
+            const bd = document.getElementById('sidebar-backdrop');
+            if (open) { sb.classList.remove('-translate-x-full'); bd.classList.remove('hidden'); }
+            else { sb.classList.add('-translate-x-full'); bd.classList.add('hidden'); }
+        }
+
+        function updateConnectionUI(connected, text) {
+            isConnected = connected;
+            const dot = document.getElementById('db-dot');
+            const lbl = document.getElementById('db-label');
+            const pill = document.getElementById('db-pill');
+            const aDot = document.getElementById('auth-db-dot');
+            const aTxt = document.getElementById('auth-db-text');
+
+            if (connected) {
+                if (pill) pill.className = 'flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0';
+                if (dot) dot.className = 'w-2 h-2 rounded-full bg-emerald-500 animate-pulse';
+                if (lbl) lbl.textContent = text || 'Connected to Firebase';
+                if (aDot) aDot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-500';
+                if (aTxt) aTxt.textContent = 'Connected to Firebase';
+            } else {
+                if (pill) pill.className = 'flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-semibold bg-rose-50 text-rose-700 border border-rose-200 shrink-0';
+                if (dot) dot.className = 'w-2 h-2 rounded-full bg-rose-500';
+                if (lbl) lbl.textContent = text || 'Disconnected';
+                if (aDot) aDot.className = 'w-2.5 h-2.5 rounded-full bg-rose-500';
+                if (aTxt) aTxt.textContent = text || 'Disconnected from Firebase';
+            }
+        }
+
+        // Flatten nested attendance/{date}/{studentId} into array
+        function getAllAttendanceArray() {
+            const arr = [];
+            for (const [date, studentsMap] of Object.entries(state.attendance || {})) {
+                if (!studentsMap || typeof studentsMap !== 'object') continue;
+                for (const [studentId, rec] of Object.entries(studentsMap)) {
+                    if (rec && typeof rec === 'object') arr.push({ ...rec, date, studentId });
+                }
+            }
+            return arr;
+        }
+
+        function getStudentStats(studentId) {
+            const recs = getAllAttendanceArray().filter(r => r.studentId === studentId);
+            const total = recs.length;
+            const present = recs.filter(r => r.status === 'Present' || r.status === 'On Duty').length;
+            const purePresent = recs.filter(r => r.status === 'Present').length;
+            const onDuty = recs.filter(r => r.status === 'On Duty').length;
+            const absent = recs.filter(r => r.status === 'Absent').length;
+            const leave = recs.filter(r => r.status === 'Leave').length;
+            const percentage = total > 0 ? (present / total) * 100 : 0;
+            return { total, present, purePresent, onDuty, absent, leave, percentage };
+        }
+
+        function deptOptionsHtml(selected = '') {
+            return Object.values(state.departments).map(d =>
+                `<option value="${escapeHtml(d.code)}" ${selected === d.code ? 'selected' : ''}>${escapeHtml(d.code)} - ${escapeHtml(d.name)}</option>`
+            ).join('');
+        }
+
+        /* =====================================================================
+         * 3. FIREBASE BOOTSTRAP & REAL-TIME LISTENERS
+         * ===================================================================== */
+        async function bootstrapFirebase() {
+            const loginForm = document.getElementById('login-form');
+            const setupForm = document.getElementById('setup-admin-form');
+            const errBox = document.getElementById('auth-error-box');
+            errBox.classList.add('hidden');
+            loginForm.classList.add('hidden');
+            setupForm.classList.add('hidden');
+
+            try {
+                if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+                db = firebase.database();
+
+                // Monitor live connection
+                db.ref('.info/connected').on('value', snap => {
+                    updateConnectionUI(!!snap.val(), snap.val() ? 'Connected to Firebase' : 'Disconnected');
+                });
+
+                // Initial fetch of users node to decide Login vs First-Time Admin Setup
+                const usersSnap = await Promise.race([
+                    db.ref('users').once('value'),
+                    new Promise((_, rej) => setTimeout(() => rej(new Error('Connection timeout. Check Firebase Database rules.')), 7000))
+                ]);
+                state.users = usersSnap.val() || {};
+
+                // Real-time listeners for all collections
+                db.ref('users').on('value', s => { state.users = s.val() || {}; if (state.activeView === 'users') renderUsers(document.getElementById('main-content')); });
+                db.ref('departments').on('value', s => { state.departments = s.val() || {}; refreshCurrentViewIfLive(); });
+                db.ref('students').on('value', s => { state.students = s.val() || {}; refreshCurrentViewIfLive(); });
+                db.ref('attendance').on('value', s => { state.attendance = s.val() || {}; refreshCurrentViewIfLive(); });
+                db.ref('audit_logs').on('value', s => { state.audit_logs = s.val() || {}; if (state.activeView === 'history') renderHistory(document.getElementById('main-content')); });
+
+                state.markContext.date = getTodayStr();
+                state.reportFilters.endDate = getTodayStr();
+                state.reportFilters.startDate = getTodayStr().slice(0, 7) + '-01';
+
+                const saved = sessionStorage.getItem('SCET_LIVE_USER');
+                if (saved && Object.keys(state.users).length > 0) {
+                    const parsed = JSON.parse(saved);
+                    if (state.users[parsed.id]) {
+                        state.currentUser = state.users[parsed.id];
+                        enterApp();
+                        return;
+                    }
+                }
+
+                if (Object.keys(state.users).length === 0) {
+                    document.getElementById('auth-subtitle').textContent = 'First-Time Firebase Admin Setup';
+                    setupForm.classList.remove('hidden');
+                } else {
+                    document.getElementById('auth-subtitle').textContent = 'Student Attendance Management System';
+                    loginForm.classList.remove('hidden');
+                }
+            } catch (err) {
+                updateConnectionUI(false, 'Connection Failed');
+                document.getElementById('auth-error-msg').textContent = err.message;
+                errBox.classList.remove('hidden');
+            }
+        }
+
+        function refreshCurrentViewIfLive() {
+            if (!state.currentUser) return;
+            const main = document.getElementById('main-content');
+            if (state.activeView === 'dashboard') renderDashboard(main);
+            else if (state.activeView === 'students') renderStudentTableOnly();
+            else if (state.activeView === 'departments') renderDepartments(main);
+            else if (state.activeView === 'tracking') renderTracking(main);
+        }
+
+        /* =====================================================================
+         * 4. AUTHENTICATION HANDLERS
+         * ===================================================================== */
+        document.getElementById('setup-admin-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const name = document.getElementById('setup-name').value.trim();
+            const username = document.getElementById('setup-username').value.trim();
+            const password = document.getElementById('setup-password').value;
+            const id = 'u_' + Date.now();
+            const adminUser = { id, name, username, password: hashPassword(password), role: 'Admin', createdAt: new Date().toISOString() };
+            try {
+                await db.ref(`users/${id}`).set(adminUser);
+                state.users[id] = adminUser;
+                state.currentUser = adminUser;
+                sessionStorage.setItem('SCET_LIVE_USER', JSON.stringify(adminUser));
+                showToast('Admin account created in Firebase!');
+                enterApp();
+            } catch (err) {
+                showToast('Firebase write error: ' + err.message, 'error');
+            }
+        });
+
+        document.getElementById('login-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const username = document.getElementById('login-username').value.trim();
+            const password = document.getElementById('login-password').value;
+            const hashed = hashPassword(password);
+            const user = Object.values(state.users).find(u => u.username === username && u.password === hashed);
+            if (!user) {
+                showToast('Invalid username or password', 'error');
+                return;
+            }
+            state.currentUser = user;
+            sessionStorage.setItem('SCET_LIVE_USER', JSON.stringify(user));
+            showToast(`Welcome, ${user.name}!`);
+            enterApp();
+        });
+
+        function handleLogout() {
+            state.currentUser = null;
+            sessionStorage.removeItem('SCET_LIVE_USER');
+            document.getElementById('app-shell').classList.add('hidden');
+            document.getElementById('auth-screen').classList.remove('hidden');
+            document.getElementById('setup-admin-form').classList.add('hidden');
+            document.getElementById('login-form').classList.remove('hidden');
+            document.getElementById('login-password').value = '';
+            showToast('Logged out', 'info');
+        }
+
+        function enterApp() {
+            document.getElementById('auth-screen').classList.add('hidden');
+            document.getElementById('app-shell').classList.remove('hidden');
+            document.getElementById('sidebar-user-name').textContent = state.currentUser.name;
+            document.getElementById('sidebar-user-role').textContent = state.currentUser.role;
+            document.getElementById('sidebar-avatar').textContent = state.currentUser.name.charAt(0).toUpperCase();
+            document.getElementById('header-role').textContent = state.currentUser.role.toUpperCase();
+            navigate('dashboard');
+        }
+
+        /* =====================================================================
+         * 5. NAVIGATION
+         * ===================================================================== */
+        const NAV_ITEMS = [
+            { id: 'dashboard', label: 'Dashboard', icon: 'fa-chart-pie', roles: ['Admin', 'Staff'] },
+            { id: 'students', label: 'Student Management', icon: 'fa-user-graduate', roles: ['Admin', 'Staff'] },
+            { id: 'departments', label: 'Department Management', icon: 'fa-building-columns', roles: ['Admin', 'Staff'] },
+            { id: 'mark-attendance', label: 'Mark Attendance', icon: 'fa-clipboard-check', roles: ['Admin', 'Staff'] },
+            { id: 'tracking', label: 'Attendance Tracking', icon: 'fa-chart-line', roles: ['Admin', 'Staff'] },
+            { id: 'history', label: 'Attendance History', icon: 'fa-clock-rotate-left', roles: ['Admin', 'Staff'] },
+            { id: 'reports', label: 'Reports & Exports', icon: 'fa-file-arrow-down', roles: ['Admin', 'Staff'] },
+            { id: 'users', label: 'User Management', icon: 'fa-users-gear', roles: ['Admin'] },
+            { id: 'settings', label: 'Settings & Backup', icon: 'fa-gear', roles: ['Admin', 'Staff'] },
+            { id: 'logout', label: 'Logout', icon: 'fa-right-from-bracket', roles: ['Admin', 'Staff'] }
+        ];
+
+        function renderSidebar() {
+            const role = state.currentUser?.role || 'Staff';
+            document.getElementById('sidebar-nav').innerHTML = NAV_ITEMS.filter(i => i.roles.includes(role)).map(item => {
+                const active = state.activeView === item.id;
+                const logout = item.id === 'logout';
+                return `
+                    <button onclick="${logout ? 'handleLogout()' : `navigate('${item.id}')`}"
+                        class="w-full flex items-center gap-3 px-4 py-2.5 rounded-full text-left font-medium transition ${
+                            active ? 'bg-white text-[#173B70] shadow-lg' : logout ? 'text-rose-200 hover:bg-rose-500/20 mt-4' : 'text-sky-100 hover:bg-white/15'
+                        }">
+                        <i class="fa-solid ${item.icon} w-5 text-center"></i>
+                        <span class="truncate">${item.label}</span>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function navigate(viewId) {
+            state.activeView = viewId;
+            toggleSidebar(false);
+            renderSidebar();
+            const titles = {
+                dashboard: 'Student Attendance Dashboard',
+                students: 'Student Management',
+                departments: 'Department Management',
+                'mark-attendance': 'Daily Attendance Management',
+                tracking: 'Student Attendance Tracking',
+                history: 'Attendance History & Audit Log',
+                reports: 'Reports & Exports',
+                users: 'User Management',
+                settings: 'Settings & Firebase Backup'
+            };
+            document.getElementById('page-title').textContent = titles[viewId] || 'Dashboard';
+            const main = document.getElementById('main-content');
+            switch (viewId) {
+                case 'dashboard': renderDashboard(main); break;
+                case 'students': renderStudents(main); break;
+                case 'departments': renderDepartments(main); break;
+                case 'mark-attendance': renderMarkAttendance(main); break;
+                case 'tracking': renderTracking(main); break;
+                case 'history': renderHistory(main); break;
+                case 'reports': renderReports(main); break;
+                case 'users': renderUsers(main); break;
+                case 'settings': renderSettings(main); break;
+            }
+        }
+
+        function handleGlobalSearch(q) {
+            state.studentFilters.search = q;
+            state.studentPage = 1;
+            if (state.activeView !== 'students' && q.trim().length > 0) navigate('students');
+            else renderStudentTableOnly();
+        }
+
+        /* =====================================================================
+         * 6. DASHBOARD
+         * ===================================================================== */
+        function renderDashboard(container) {
+            const today = getTodayStr();
+            const students = Object.values(state.students);
+            const depts = Object.values(state.departments);
+            const allAtt = getAllAttendanceArray();
+            const todayRecs = allAtt.filter(a => a.date === today);
+            const presentToday = todayRecs.filter(r => r.status === 'Present' || r.status === 'On Duty').length;
+            const absentToday = todayRecs.filter(r => r.status === 'Absent' || r.status === 'Leave').length;
+            const pctToday = todayRecs.length ? ((presentToday / todayRecs.length) * 100).toFixed(1) : '0.0';
+            const lowCount = students.filter(s => { const st = getStudentStats(s.id); return st.total > 0 && st.percentage < 75; }).length;
+
+            container.innerHTML = `
+                <div class="space-y-5 fade-in">
+                    <!-- KPI Bubble Cards -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
+                        <div class="bubble-card p-5">
+                            <span class="text-xs font-semibold text-slate-500 uppercase">Total Students</span>
+                            <p class="text-3xl font-extrabold text-[#173B70] mt-2">${students.length}</p>
+                        </div>
+                        <div class="bubble-card p-5">
+                            <span class="text-xs font-semibold text-slate-500 uppercase">Present Today</span>
+                            <p class="text-3xl font-extrabold text-emerald-600 mt-2">${presentToday}</p>
+                        </div>
+                        <div class="bubble-card p-5">
+                            <span class="text-xs font-semibold text-slate-500 uppercase">Absent Today</span>
+                            <p class="text-3xl font-extrabold text-rose-600 mt-2">${absentToday}</p>
+                        </div>
+                        <div class="bubble-card p-5">
+                            <span class="text-xs font-semibold text-slate-500 uppercase">Today %</span>
+                            <p class="text-3xl font-extrabold text-[#2563EB] mt-2">${pctToday}%</p>
+                        </div>
+                        <div class="bubble-card p-5">
+                            <span class="text-xs font-semibold text-slate-500 uppercase">Departments</span>
+                            <p class="text-3xl font-extrabold text-[#173B70] mt-2">${depts.length}</p>
+                        </div>
+                    </div>
+
+                    ${(depts.length === 0 || students.length === 0) ? `
+                        <div class="bubble-card p-8 text-center space-y-4">
+                            <div class="w-16 h-16 rounded-full bg-sky-100 text-[#2563EB] flex items-center justify-center mx-auto text-2xl">
+                                <i class="fa-solid fa-rocket"></i>
+                            </div>
+                            <h3 class="text-lg font-bold text-[#173B70]">Your Firebase Database is Ready!</h3>
+                            <p class="text-sm text-slate-600 max-w-md mx-auto">No data exists yet. Start by adding your departments and students to begin tracking daily attendance.</p>
+                            <div class="flex flex-wrap justify-center gap-3">
+                                <button onclick="navigate('departments')" class="bubble-btn px-5 py-2.5 bg-[#173B70] text-white text-xs font-semibold"><i class="fa-solid fa-building-columns mr-1.5"></i> Add Your First Department</button>
+                                <button onclick="navigate('students')" class="bubble-btn px-5 py-2.5 bg-[#2563EB] text-white text-xs font-semibold"><i class="fa-solid fa-user-plus mr-1.5"></i> Add Your First Student</button>
+                            </div>
+                        </div>
+                    ` : `
+                        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                            <div class="bubble-card p-5">
+                                <h3 class="text-sm font-bold text-[#173B70] mb-3">Department-wise Attendance (%)</h3>
+                                <div class="h-64 relative"><canvas id="chart-dept"></canvas></div>
+                            </div>
+                            <div class="bubble-card p-5">
+                                <h3 class="text-sm font-bold text-[#173B70] mb-3">Overall Attendance Distribution</h3>
+                                <div class="h-64 relative"><canvas id="chart-dist"></canvas></div>
+                            </div>
+                        </div>
+                        ${lowCount > 0 ? `
+                            <div class="bubble-card p-4 bg-rose-50/90 border-rose-200 flex items-center justify-between gap-3">
+                                <p class="text-sm font-bold text-rose-700"><i class="fa-solid fa-triangle-exclamation mr-2"></i> ${lowCount} student(s) currently below 75% attendance</p>
+                                <button onclick="navigate('tracking')" class="bubble-btn px-4 py-1.5 bg-rose-600 text-white text-xs font-semibold">View Tracking</button>
+                            </div>
+                        ` : ''}
+                    `}
+                </div>
+            `;
+
+            Object.values(charts).forEach(c => c && c.destroy());
+            charts = {};
+            if (depts.length > 0 && students.length > 0 && document.getElementById('chart-dept')) {
+                const labels = depts.map(d => d.code);
+                const data = labels.map(code => {
+                    const recs = allAtt.filter(a => a.dept === code);
+                    if (!recs.length) return 0;
+                    const p = recs.filter(r => r.status === 'Present' || r.status === 'On Duty').length;
+                    return Number(((p / recs.length) * 100).toFixed(1));
+                });
+                charts.dept = new Chart(document.getElementById('chart-dept'), {
+                    type: 'bar',
+                    data: { labels, datasets: [{ label: '%', data, backgroundColor: '#2563EB', borderRadius: 12 }] },
+                    options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, max: 100 } }, plugins: { legend: { display: false } } }
+                });
+                charts.dist = new Chart(document.getElementById('chart-dist'), {
+                    type: 'doughnut',
+                    data: {
+                        labels: ['Present', 'On Duty', 'Absent', 'Leave'],
+                        datasets: [{
+                            data: [
+                                allAtt.filter(r => r.status === 'Present').length,
+                                allAtt.filter(r => r.status === 'On Duty').length,
+                                allAtt.filter(r => r.status === 'Absent').length,
+                                allAtt.filter(r => r.status === 'Leave').length
+                            ],
+                            backgroundColor: ['#10b981', '#38BDF8', '#e11d48', '#f59e0b']
+                        }]
+                    },
+                    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
+                });
+            }
+        }
+
+        /* =====================================================================
+         * 7. DEPARTMENT MANAGEMENT
+         * ===================================================================== */
+        function renderDepartments(container) {
+            const list = Object.values(state.departments);
+            container.innerHTML = `
+                <div class="space-y-4 fade-in">
+                    <div class="bubble-card p-4 flex flex-wrap items-center justify-between gap-3">
+                        <h3 class="font-bold text-[#173B70]">Departments (${list.length})</h3>
+                        <button onclick="openDeptModal()" class="bubble-btn px-5 py-2 bg-[#173B70] text-white text-xs font-semibold"><i class="fa-solid fa-plus mr-1"></i> Add Department</button>
+                    </div>
+                    ${list.length === 0 ? `
+                        <div class="bubble-card p-10 text-center space-y-3">
+                            <p class="text-sm text-slate-500">No departments added yet.</p>
+                            <button onclick="openDeptModal()" class="bubble-btn px-5 py-2 bg-[#2563EB] text-white text-xs font-semibold">Add your first department</button>
+                        </div>
+                    ` : `
+                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                            ${list.map(d => {
+                                const sc = Object.values(state.students).filter(s => s.dept === d.code).length;
+                                return `
+                                    <div class="bubble-card p-5 space-y-3">
+                                        <div class="flex items-center justify-between">
+                                            <span class="px-3 py-1 rounded-full bg-[#2563EB] text-white text-xs font-bold">${escapeHtml(d.code)}</span>
+                                            <div class="flex gap-2">
+                                                <button onclick="openDeptModal('${d.code}')" class="text-slate-400 hover:text-[#2563EB]"><i class="fa-regular fa-pen-to-square"></i></button>
+                                                <button onclick="deleteDept('${d.code}')" class="text-slate-400 hover:text-rose-600"><i class="fa-regular fa-trash-can"></i></button>
+                                            </div>
+                                        </div>
+                                        <div>
+                                            <h4 class="font-bold text-[#173B70] text-sm">${escapeHtml(d.name)}</h4>
+                                            <p class="text-xs text-slate-500 mt-0.5">HOD: ${escapeHtml(d.hod || '—')}</p>
+                                        </div>
+                                        <p class="text-xs font-semibold text-[#2563EB]">${sc} Students</p>
+                                    </div>
+                                `;
+                            }).join('')}
+                        </div>
+                    `}
+                </div>
+            `;
+        }
+
+        function openDeptModal(editCode = null) {
+            const d = editCode ? state.departments[editCode] : { code: '', name: '', hod: '' };
+            openModal(`
+                <form onsubmit="saveDept(event, '${editCode || ''}')" class="p-6 space-y-4">
+                    <h3 class="text-base font-bold text-[#173B70]">${editCode ? 'Edit Department' : 'Add Department'}</h3>
+                    <input name="code" value="${escapeHtml(d.code)}" ${editCode?'readonly':''} required placeholder="Code (e.g., CSE)" class="bubble-input w-full px-4 py-2 text-sm uppercase">
+                    <input name="name" value="${escapeHtml(d.name)}" required placeholder="Department Full Name" class="bubble-input w-full px-4 py-2 text-sm">
+                    <input name="hod" value="${escapeHtml(d.hod)}" placeholder="HOD Name (optional)" class="bubble-input w-full px-4 py-2 text-sm">
+                    <div class="flex justify-end gap-2">
+                        <button type="button" onclick="closeModal()" class="bubble-btn px-4 py-2 text-xs bg-slate-100">Cancel</button>
+                        <button type="submit" class="bubble-btn px-5 py-2 text-xs font-semibold bg-[#173B70] text-white">Save</button>
+                    </div>
+                </form>
+            `);
+        }
+
+        async function saveDept(e, editCode) {
+            e.preventDefault();
+            const fd = new FormData(e.target);
+            const code = (editCode || fd.get('code').trim().toUpperCase()).replace(/[.#$[\]]/g, '');
+            const rec = { code, name: fd.get('name').trim(), hod: fd.get('hod').trim() };
+            await db.ref(`departments/${code}`).set(rec);
+            closeModal();
+            showToast('Department saved to Firebase');
+        }
+
+        function deleteDept(code) {
+            confirmModal('Delete Department', `Delete ${code}?`, async () => {
+                await db.ref(`departments/${code}`).remove();
+                showToast('Department deleted', 'info');
+            });
+        }
+
+        /* =====================================================================
+         * 8. STUDENT MANAGEMENT
+         * ===================================================================== */
+        function renderStudents(container) {
+            const f = state.studentFilters;
+            container.innerHTML = `
+                <div class="space-y-4 fade-in">
+                    <div class="bubble-card p-4 flex flex-wrap items-center justify-between gap-3">
+                        <div class="flex flex-wrap gap-2">
+                            <input type="text" value="${escapeHtml(f.search)}" placeholder="Search name/reg no..." oninput="state.studentFilters.search=this.value;state.studentPage=1;renderStudentTableOnly();" class="bubble-input px-4 py-2 text-xs w-44 sm:w-52">
+                            <select onchange="state.studentFilters.dept=this.value;state.studentPage=1;renderStudentTableOnly();" class="bubble-input px-3 py-2 text-xs">
+                                <option value="">All Depts</option>${deptOptionsHtml(f.dept)}
+                            </select>
+                            <select onchange="state.studentFilters.year=this.value;state.studentPage=1;renderStudentTableOnly();" class="bubble-input px-3 py-2 text-xs">
+                                <option value="">All Years</option>${['1st','2nd','3rd','4th'].map(y=>`<option value="${y}" ${f.year===y?'selected':''}>${y}</option>`).join('')}
+                            </select>
+                            <select onchange="state.studentFilters.section=this.value;state.studentPage=1;renderStudentTableOnly();" class="bubble-input px-3 py-2 text-xs">
+                                <option value="">All Sec</option>${['A','B','C'].map(s=>`<option value="${s}" ${f.section===s?'selected':''}>${s}</option>`).join('')}
+                            </select>
+                        </div>
+                        <div class="flex flex-wrap gap-2">
+                            <label class="bubble-btn px-4 py-2 bg-emerald-600 text-white text-xs font-semibold cursor-pointer">
+                                <i class="fa-solid fa-file-excel mr-1"></i> Import Excel
+                                <input type="file" accept=".xlsx,.xls,.csv" class="hidden" onchange="importStudentsExcel(event)">
+                            </label>
+                            <button onclick="openStudentModal()" class="bubble-btn px-5 py-2 bg-[#173B70] text-white text-xs font-semibold"><i class="fa-solid fa-plus mr-1"></i> Add Student</button>
+                        </div>
+                    </div>
+                    <div id="student-table-wrap" class="bubble-card overflow-hidden"></div>
+                </div>
+            `;
+            renderStudentTableOnly();
+        }
+
+        function renderStudentTableOnly() {
+            const wrap = document.getElementById('student-table-wrap');
+            if (!wrap) return;
+            const f = state.studentFilters;
+            const q = (f.search || '').toLowerCase();
+            const list = Object.values(state.students).filter(s => {
+                if (f.dept && s.dept !== f.dept) return false;
+                if (f.year && s.year !== f.year) return false;
+                if (f.section && s.section !== f.section) return false;
+                if (q && !`${s.name} ${s.regNo} ${s.dept}`.toLowerCase().includes(q)) return false;
+                return true;
+            }).sort((a,b) => (a.regNo || '').localeCompare(b.regNo || ''));
+
+            if (!list.length) {
+                wrap.innerHTML = `<div class="p-10 text-center space-y-3"><p class="text-sm text-slate-500">No students found in Firebase.</p><button onclick="openStudentModal()" class="bubble-btn px-5 py-2 bg-[#2563EB] text-white text-xs font-semibold">Add your first student</button></div>`;
+                return;
+            }
+
+            const totalPages = Math.max(1, Math.ceil(list.length / state.studentPerPage));
+            if (state.studentPage > totalPages) state.studentPage = totalPages;
+            const start = (state.studentPage - 1) * state.studentPerPage;
+            const pageItems = list.slice(start, start + state.studentPerPage);
+
+            wrap.innerHTML = `
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm text-left">
+                        <thead class="bg-sky-50/80 text-[#173B70] text-xs uppercase border-b border-sky-100">
+                            <tr>
+                                <th class="px-4 py-3">Reg. No</th><th class="px-4 py-3">Name</th><th class="px-4 py-3">Dept</th>
+                                <th class="px-4 py-3">Year / Sec</th><th class="px-4 py-3">Attendance</th><th class="px-4 py-3 text-right">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-sky-100/70">
+                            ${pageItems.map(s => {
+                                const st = getStudentStats(s.id);
+                                return `
+                                    <tr class="hover:bg-sky-50/40">
+                                        <td class="px-4 py-3 font-mono text-xs font-bold text-[#173B70]">${escapeHtml(s.regNo)}</td>
+                                        <td class="px-4 py-3 font-medium">${escapeHtml(s.name)}</td>
+                                        <td class="px-4 py-3"><span class="px-2.5 py-0.5 rounded-full bg-sky-100 text-[#173B70] text-xs font-bold">${escapeHtml(s.dept)}</span></td>
+                                        <td class="px-4 py-3 text-xs">${s.year} - ${s.section}</td>
+                                        <td class="px-4 py-3 text-xs font-bold ${st.total && st.percentage<75 ? 'text-rose-600' : 'text-emerald-600'}">${st.total ? st.percentage.toFixed(1)+'%' : '—'}</td>
+                                        <td class="px-4 py-3 text-right whitespace-nowrap">
+                                            <button onclick="openStudentModal('${s.id}')" class="p-1.5 text-slate-500 hover:text-[#2563EB]"><i class="fa-regular fa-pen-to-square"></i></button>
+                                            <button onclick="deleteStudent('${s.id}')" class="p-1.5 text-slate-500 hover:text-rose-600"><i class="fa-regular fa-trash-can"></i></button>
+                                        </td>
+                                    </tr>
+                                `;
+                            }).join('')}
+                        </tbody>
+                    </table>
+                </div>
+                <div class="px-4 py-3 bg-sky-50/50 border-t border-sky-100 flex items-center justify-between text-xs text-slate-600">
+                    <span>${list.length} total students</span>
+                    <div class="flex items-center gap-2">
+                        <button onclick="state.studentPage=Math.max(1,state.studentPage-1);renderStudentTableOnly();" class="bubble-btn px-3 py-1 bg-white border" ${state.studentPage===1?'disabled':''}>Prev</button>
+                        <span>${state.studentPage} / ${totalPages}</span>
+                        <button onclick="state.studentPage=Math.min(${totalPages},state.studentPage+1);renderStudentTableOnly();" class="bubble-btn px-3 py-1 bg-white border" ${state.studentPage===totalPages?'disabled':''}>Next</button>
+                    </div>
+                </div>
+            `;
+        }
+
+        function openStudentModal(editId = null) {
+            const depts = Object.values(state.departments);
+            if (!depts.length) { showToast('Please add a department first!', 'warning'); navigate('departments'); return; }
+            const s = editId ? state.students[editId] : { regNo: '', name: '', dept: depts[0].code, year: '1st', section: 'A', email: '', phone: '' };
+            openModal(`
+                <form onsubmit="saveStudent(event, '${editId || ''}')" class="p-6 space-y-3">
+                    <h3 class="text-base font-bold text-[#173B70]">${editId ? 'Edit Student' : 'Add Student'}</h3>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+                        <input name="regNo" value="${escapeHtml(s.regNo)}" required placeholder="Register Number *" class="bubble-input px-4 py-2">
+                        <input name="name" value="${escapeHtml(s.name)}" required placeholder="Student Name *" class="bubble-input px-4 py-2">
+                        <select name="dept" required class="bubble-input px-3 py-2">${deptOptionsHtml(s.dept)}</select>
+                        <div class="grid grid-cols-2 gap-2">
+                            <select name="year" class="bubble-input px-2 py-2">${['1st','2nd','3rd','4th'].map(y=>`<option value="${y}" ${s.year===y?'selected':''}>${y}</option>`).join('')}</select>
+                            <select name="section" class="bubble-input px-2 py-2">${['A','B','C'].map(x=>`<option value="${x}" ${s.section===x?'selected':''}>${x}</option>`).join('')}</select>
+                        </div>
+                        <input name="email" type="email" value="${escapeHtml(s.email)}" placeholder="Email" class="bubble-input px-4 py-2">
+                        <input name="phone" value="${escapeHtml(s.phone)}" placeholder="Phone Number" class="bubble-input px-4 py-2">
+                    </div>
+                    <div class="flex justify-end gap-2 pt-2">
+                        <button type="button" onclick="closeModal()" class="bubble-btn px-4 py-2 text-xs bg-slate-100">Cancel</button>
+                        <button type="submit" class="bubble-btn px-5 py-2 text-xs font-semibold bg-[#173B70] text-white">Save Student</button>
+                    </div>
+                </form>
+            `);
+        }
+
+        async function saveStudent(e, editId) {
+            e.preventDefault();
+            const fd = new FormData(e.target);
+            const id = editId || 'STU' + Date.now();
+            const rec = {
+                id, regNo: fd.get('regNo').trim(), name: fd.get('name').trim(),
+                dept: fd.get('dept'), year: fd.get('year'), section: fd.get('section'),
+                email: fd.get('email').trim(), phone: fd.get('phone').trim()
+            };
+            await db.ref(`students/${id}`).set(rec);
+            closeModal();
+            showToast('Student saved to Firebase');
+        }
+
+        function deleteStudent(id) {
+            confirmModal('Delete Student', 'Remove this student permanently from Firebase?', async () => {
+                await db.ref(`students/${id}`).remove();
+                showToast('Student deleted', 'info');
+            });
+        }
+
+        function importStudentsExcel(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = async (e) => {
+                try {
+                    const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
+                    const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]]);
+                    const updates = {};
+                    let count = 0;
+                    rows.forEach(row => {
+                        const regNo = String(row['Register Number'] || row.regNo || '').trim();
+                        const name = String(row['Student Name'] || row.name || '').trim();
+                        if (!regNo || !name) return;
+                        const id = 'STU' + Date.now() + '_' + count;
+                        updates[`students/${id}`] = {
+                            id, regNo, name,
+                            dept: String(row['Department'] || row.dept || '').trim(),
+                            year: String(row['Year'] || row.year || '1st').trim(),
+                            section: String(row['Section'] || row.section || 'A').trim(),
+                            email: String(row['Email'] || row.email || '').trim(),
+                            phone: String(row['Phone Number'] || row.phone || '').trim()
+                        };
+                        count++;
+                    });
+                    if (count) { await db.ref().update(updates); showToast(`Imported ${count} students!`); }
+                } catch { showToast('Failed to parse file', 'error'); }
+            };
+            reader.readAsArrayBuffer(file);
+            event.target.value = '';
+        }
+
+        /* =====================================================================
+         * 9. DAILY ATTENDANCE (KEYED AS attendance/{date}/{studentId})
+         * ===================================================================== */
+        function renderMarkAttendance(container) {
+            const depts = Object.values(state.departments);
+            if (!state.markContext.dept && depts.length) state.markContext.dept = depts[0].code;
+            const mc = state.markContext;
+            container.innerHTML = `
+                <div class="space-y-4 fade-in">
+                    <div class="bubble-card p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
+                        <div>
+                            <label class="block text-xs font-semibold text-[#173B70] mb-1 pl-2">Date</label>
+                            <input type="date" value="${mc.date}" onchange="state.markContext.date=this.value;state.markContext.authorizedEdit=false;loadMarkList();" class="bubble-input w-full px-3 py-2 text-xs">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-[#173B70] mb-1 pl-2">Department</label>
+                            <select onchange="state.markContext.dept=this.value;state.markContext.authorizedEdit=false;loadMarkList();" class="bubble-input w-full px-3 py-2 text-xs">
+                                ${depts.length ? deptOptionsHtml(mc.dept) : '<option value="">No Depts</option>'}
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-[#173B70] mb-1 pl-2">Year</label>
+                            <select onchange="state.markContext.year=this.value;state.markContext.authorizedEdit=false;loadMarkList();" class="bubble-input w-full px-3 py-2 text-xs">
+                                ${['1st','2nd','3rd','4th'].map(y=>`<option value="${y}" ${mc.year===y?'selected':''}>${y}</option>`).join('')}
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-[#173B70] mb-1 pl-2">Section</label>
+                            <select onchange="state.markContext.section=this.value;state.markContext.authorizedEdit=false;loadMarkList();" class="bubble-input w-full px-3 py-2 text-xs">
+                                ${['A','B','C'].map(s=>`<option value="${s}" ${mc.section===s?'selected':''}>${s}</option>`).join('')}
+                            </select>
+                        </div>
+                        <button onclick="loadMarkList()" class="bubble-btn px-4 py-2 bg-[#2563EB] text-white text-xs font-semibold">Load Students</button>
+                    </div>
+                    <div id="ma-banner"></div>
+                    <div id="ma-list"></div>
+                </div>
+            `;
+            loadMarkList();
+        }
+
+        function loadMarkList() {
+            const { date, dept, year, section, authorizedEdit } = state.markContext;
+            const list = Object.values(state.students).filter(s => s.dept === dept && s.year === year && s.section === section).sort((a,b) => a.regNo.localeCompare(b.regNo));
+            const banner = document.getElementById('ma-banner');
+            const wrap = document.getElementById('ma-list');
+            if (!wrap) return;
+
+            if (!list.length) {
+                banner.innerHTML = '';
+                wrap.innerHTML = `<div class="bubble-card p-10 text-center text-sm text-slate-500">No students found for this selection.</div>`;
+                return;
+            }
+
+            const dateNode = state.attendance[date] || {};
+            const alreadySaved = list.some(s => !!dateNode[s.id]);
+            const locked = alreadySaved && !authorizedEdit;
+
+            banner.innerHTML = locked ? `
+                <div class="bubble-card p-4 bg-amber-50/90 border-amber-300 flex flex-wrap items-center justify-between gap-3">
+                    <p class="text-xs font-semibold text-amber-800"><i class="fa-solid fa-lock mr-1.5"></i> Attendance already submitted for ${formatDisplayDate(date)}. Duplicate submission blocked.</p>
+                    <button onclick="openAuthEditModal()" class="bubble-btn px-4 py-1.5 bg-amber-600 text-white text-xs font-semibold">Authorized Edit</button>
+                </div>
+            ` : '';
+
+            state.markContext.statuses = {};
+            list.forEach(s => state.markContext.statuses[s.id] = dateNode[s.id]?.status || 'Present');
+
+            wrap.innerHTML = `
+                <div class="bubble-card overflow-hidden">
+                    <div class="px-5 py-3 bg-sky-50/70 border-b flex flex-wrap items-center justify-between gap-2">
+                        <span class="text-xs font-bold text-[#173B70]">${list.length} Students &bull; ${formatDisplayDate(date)}</span>
+                        <div class="flex gap-2">
+                            <button onclick="markAllPresent()" ${locked?'disabled':''} class="bubble-btn px-4 py-1.5 bg-emerald-600 text-white text-xs font-semibold disabled:opacity-40">Mark All Present</button>
+                            <button onclick="saveAttendance()" ${locked?'disabled':''} class="bubble-btn px-5 py-1.5 bg-[#173B70] text-white text-xs font-semibold disabled:opacity-40">${authorizedEdit?'Save Changes':'Save Attendance'}</button>
+                        </div>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-sm">
+                            <tbody class="divide-y divide-sky-100">
+                                ${list.map(s => `
+                                    <tr>
+                                        <td class="px-4 py-3 font-mono text-xs font-bold text-[#173B70]">${escapeHtml(s.regNo)}</td>
+                                        <td class="px-4 py-3 font-medium">${escapeHtml(s.name)}</td>
+                                        <td class="px-4 py-3">
+                                            <div class="flex flex-wrap justify-end gap-1.5" id="btns-${s.id}">
+                                                ${renderAttButtons(s.id, state.markContext.statuses[s.id], locked)}
+                                            </div>
+                                        </td>
+                                    </tr>
+                                `).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderAttButtons(sid, current, locked) {
+            const colors = { Present:'bg-emerald-600 text-white', Absent:'bg-rose-600 text-white', 'On Duty':'bg-[#2563EB] text-white', Leave:'bg-amber-500 text-white' };
+            return ['Present','Absent','On Duty','Leave'].map(opt =>
+                `<button type="button" ${locked?'disabled':''} onclick="setAtt('${sid}','${opt}')" class="bubble-btn px-3 py-1 text-xs font-semibold border ${current===opt ? colors[opt]+' border-transparent' : 'bg-white text-slate-600 border-slate-200'} disabled:opacity-50">${opt}</button>`
+            ).join('');
+        }
+
+        function setAtt(sid, status) {
+            state.markContext.statuses[sid] = status;
+            const el = document.getElementById(`btns-${sid}`);
+            if (el) el.innerHTML = renderAttButtons(sid, status, false);
+        }
+
+        function markAllPresent() {
+            Object.keys(state.markContext.statuses).forEach(sid => setAtt(sid, 'Present'));
+        }
+
+        function openAuthEditModal() {
+            openModal(`
+                <form onsubmit="enableAuthEdit(event)" class="p-6 space-y-4">
+                    <h3 class="text-base font-bold text-[#173B70]">Authorized Edit</h3>
+                    <textarea id="ae-reason" required rows="2" placeholder="Reason for modifying attendance..." class="w-full p-3 border rounded-2xl text-sm outline-none focus:border-[#2563EB]"></textarea>
+                    <div class="flex justify-end gap-2">
+                        <button type="button" onclick="closeModal()" class="bubble-btn px-4 py-2 text-xs bg-slate-100">Cancel</button>
+                        <button type="submit" class="bubble-btn px-5 py-2 text-xs font-semibold bg-amber-600 text-white">Unlock</button>
+                    </div>
+                </form>
+            `);
+        }
+
+        function enableAuthEdit(e) {
+            e.preventDefault();
+            state.markContext.editReason = document.getElementById('ae-reason').value.trim();
+            state.markContext.authorizedEdit = true;
+            closeModal();
+            loadMarkList();
+        }
+
+        async function saveAttendance() {
+            const { date, authorizedEdit, editReason, statuses } = state.markContext;
+            const now = new Date().toISOString();
+            const by = state.currentUser.username;
+            const updates = {};
+
+            for (const [sid, status] of Object.entries(statuses)) {
+                const s = state.students[sid];
+                if (!s) continue;
+                const oldRec = state.attendance[date]?.[sid];
+                if (oldRec && !authorizedEdit) continue;
+                if (oldRec && authorizedEdit && oldRec.status !== status) {
+                    const logId = 'LOG' + Date.now() + '_' + sid;
+                    updates[`audit_logs/${logId}`] = { id: logId, date, studentId: sid, regNo: s.regNo, studentName: s.name, oldStatus: oldRec.status, newStatus: status, modifiedBy: by, timestamp: now, reason: editReason };
+                }
+                updates[`attendance/${date}/${sid}`] = { date, studentId: sid, regNo: s.regNo, studentName: s.name, dept: s.dept, year: s.year, section: s.section, status, markedBy: by, timestamp: now };
+            }
+
+            if (Object.keys(updates).length) {
+                await db.ref().update(updates);
+                showToast('Attendance saved permanently to Firebase!');
+            }
+            state.markContext.authorizedEdit = false;
+            loadMarkList();
+        }
+
+        /* =====================================================================
+         * 10. TRACKING & HISTORY
+         * ===================================================================== */
+        function renderTracking(container) {
+            const students = Object.values(state.students).sort((a,b) => a.regNo.localeCompare(b.regNo));
+            container.innerHTML = `
+                <div class="bubble-card overflow-hidden fade-in">
+                    <div class="px-5 py-3.5 bg-sky-50/70 border-b"><h3 class="text-sm font-bold text-[#173B70]">Student Attendance Tracking (&lt;75% Alert)</h3></div>
+                    ${!students.length ? `<div class="p-10 text-center text-sm text-slate-500">No students to track yet.</div>` : `
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-xs text-left">
+                                <thead class="bg-slate-50 uppercase text-slate-500 border-b">
+                                    <tr><th class="px-4 py-3">Reg. No</th><th class="px-4 py-3">Name</th><th class="px-4 py-3">Class</th><th class="px-4 py-3 text-center">Present</th><th class="px-4 py-3 text-center">Total</th><th class="px-4 py-3">Percentage</th></tr>
+                                </thead>
+                                <tbody class="divide-y divide-sky-100">
+                                    ${students.map(s => {
+                                        const st = getStudentStats(s.id);
+                                        const low = st.total > 0 && st.percentage < 75;
+                                        return `<tr class="${low?'bg-rose-50/40':''}"><td class="px-4 py-3 font-mono font-bold text-[#173B70]">${escapeHtml(s.regNo)}</td><td class="px-4 py-3 font-medium">${escapeHtml(s.name)}</td><td class="px-4 py-3">${s.dept} ${s.year}-${s.section}</td><td class="px-4 py-3 text-center font-bold text-emerald-600">${st.present}</td><td class="px-4 py-3 text-center">${st.total}</td><td class="px-4 py-3 font-bold ${low?'text-rose-600':'text-emerald-700'}">${st.total ? st.percentage.toFixed(1)+'%' : '—'} ${low?'<span class="ml-1 px-2 py-0.5 rounded-full bg-rose-100 text-rose-700">LOW</span>':''}</td></tr>`;
+                                    }).join('')}
+                                </tbody>
+                            </table>
+                        </div>
+                    `}
+                </div>
+            `;
+        }
+
+        function renderHistory(container) {
+            const logs = Object.values(state.audit_logs).sort((a,b) => (b.timestamp||'').localeCompare(a.timestamp||''));
+            container.innerHTML = `
+                <div class="bubble-card overflow-hidden fade-in">
+                    <div class="px-5 py-3.5 bg-amber-50/80 border-b"><h3 class="text-sm font-bold text-amber-900"><i class="fa-solid fa-shield-halved mr-1.5"></i> Attendance Audit Log (${logs.length})</h3></div>
+                    ${!logs.length ? `<div class="p-10 text-center text-sm text-slate-500">No attendance modifications logged yet.</div>` : `
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-xs text-left">
+                                <thead class="bg-slate-50 uppercase text-slate-500 border-b">
+                                    <tr><th class="px-4 py-3">Date</th><th class="px-4 py-3">Student</th><th class="px-4 py-3">Change</th><th class="px-4 py-3">By</th><th class="px-4 py-3">Reason</th></tr>
+                                </thead>
+                                <tbody class="divide-y divide-sky-100">
+                                    ${logs.map(l => `<tr><td class="px-4 py-3">${formatDisplayDate(l.date)}</td><td class="px-4 py-3 font-medium">${escapeHtml(l.studentName)}</td><td class="px-4 py-3">${l.oldStatus} &rarr; <strong>${l.newStatus}</strong></td><td class="px-4 py-3">${escapeHtml(l.modifiedBy)}</td><td class="px-4 py-3">${escapeHtml(l.reason)}</td></tr>`).join('')}
+                                </tbody>
+                            </table>
+                        </div>
+                    `}
+                </div>
+            `;
+        }
+
+        /* =====================================================================
+         * 11. REPORTS & EXPORTS (PDF / EXCEL / PRINT)
+         * ===================================================================== */
+        function renderReports(container) {
+            const rf = state.reportFilters;
+            container.innerHTML = `
+                <div class="space-y-4 fade-in">
+                    <div class="bubble-card p-5 space-y-4">
+                        <div class="flex flex-wrap justify-between items-center gap-3">
+                            <h3 class="text-sm font-bold text-[#173B70]">Generate & Export Reports</h3>
+                            <div class="flex flex-wrap gap-2">
+                                <button onclick="exportPDF()" class="bubble-btn px-4 py-2 bg-rose-600 text-white text-xs font-semibold"><i class="fa-solid fa-file-pdf mr-1"></i> PDF</button>
+                                <button onclick="exportExcel()" class="bubble-btn px-4 py-2 bg-emerald-600 text-white text-xs font-semibold"><i class="fa-solid fa-file-excel mr-1"></i> Excel</button>
+                                <button onclick="printReport()" class="bubble-btn px-4 py-2 bg-[#173B70] text-white text-xs font-semibold"><i class="fa-solid fa-print mr-1"></i> Print</button>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                            <input type="date" value="${rf.startDate}" onchange="state.reportFilters.startDate=this.value;renderReportTable();" class="bubble-input px-3 py-2">
+                            <input type="date" value="${rf.endDate}" onchange="state.reportFilters.endDate=this.value;renderReportTable();" class="bubble-input px-3 py-2">
+                            <select onchange="state.reportFilters.dept=this.value;renderReportTable();" class="bubble-input px-3 py-2"><option value="">All Depts</option>${deptOptionsHtml(rf.dept)}</select>
+                            <select onchange="state.reportFilters.type=this.value;renderReportTable();" class="bubble-input px-3 py-2">
+                                <option value="daily" ${rf.type==='daily'?'selected':''}>All Students</option>
+                                <option value="low" ${rf.type==='low'?'selected':''}>Low Attendance (&lt;75%)</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div id="report-wrap" class="bubble-card overflow-hidden"></div>
+                </div>
+            `;
+            renderReportTable();
+        }
+
+        function getReportRows() {
+            const rf = state.reportFilters;
+            const all = getAllAttendanceArray();
+            return Object.values(state.students).filter(s => !rf.dept || s.dept === rf.dept).map(s => {
+                const recs = all.filter(a => a.studentId === s.id && (!rf.startDate || a.date >= rf.startDate) && (!rf.endDate || a.date <= rf.endDate));
+                const p = recs.filter(r => r.status === 'Present' || r.status === 'On Duty').length;
+                const a = recs.length - p;
+                const pct = recs.length ? (p / recs.length) * 100 : 0;
+                return { regNo: s.regNo, name: s.name, dept: s.dept, year: s.year, section: s.section, present: p, absent: a, total: recs.length, pct };
+            }).filter(r => rf.type === 'low' ? (r.total > 0 && r.pct < 75) : true);
+        }
+
+        function renderReportTable() {
+            const wrap = document.getElementById('report-wrap');
+            if (!wrap) return;
+            const rows = getReportRows();
+            if (!rows.length) { wrap.innerHTML = `<div class="p-10 text-center text-sm text-slate-500">No report data available.</div>`; return; }
+            wrap.innerHTML = `
+                <div class="overflow-x-auto">
+                    <table class="w-full text-xs text-left">
+                        <thead class="bg-sky-50 uppercase text-[#173B70] border-b">
+                            <tr><th class="px-4 py-3">Reg. No</th><th class="px-4 py-3">Name</th><th class="px-4 py-3">Dept</th><th class="px-4 py-3 text-center">Present</th><th class="px-4 py-3 text-center">Absent</th><th class="px-4 py-3">%</th></tr>
+                        </thead>
+                        <tbody class="divide-y divide-sky-100">
+                            ${rows.map(r => `<tr><td class="px-4 py-2.5 font-mono font-bold text-[#173B70]">${escapeHtml(r.regNo)}</td><td class="px-4 py-2.5">${escapeHtml(r.name)}</td><td class="px-4 py-2.5">${escapeHtml(r.dept)}</td><td class="px-4 py-2.5 text-center font-bold text-emerald-600">${r.present}</td><td class="px-4 py-2.5 text-center font-bold text-rose-600">${r.absent}</td><td class="px-4 py-2.5 font-bold">${r.total?r.pct.toFixed(1)+'%':'—'}</td></tr>`).join('')}
+                        </tbody>
+                    </table>
+                </div>
+            `;
+        }
+
+        function exportPDF() {
+            const rows = getReportRows();
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF();
+            doc.text('Saraswathy College of Engineering and Technology', 14, 15);
+            doc.autoTable({ startY: 22, head: [['Reg No','Name','Dept','Present','Absent','%']], body: rows.map(r=>[r.regNo,r.name,r.dept,r.present,r.absent,r.total?r.pct.toFixed(1)+'%':'—']) });
+            doc.save(`SCET_Attendance_${getTodayStr()}.pdf`);
+        }
+
+        function exportExcel() {
+            const ws = XLSX.utils.json_to_sheet(getReportRows());
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, 'Attendance');
+            XLSX.writeFile(wb, `SCET_Attendance_${getTodayStr()}.xlsx`);
+        }
+
+        function printReport() {
+            const pa = document.getElementById('print-area');
+            pa.innerHTML = `<h2 style="text-align:center;color:#173B70;">Saraswathy College of Engineering and Technology</h2>${document.getElementById('report-wrap').innerHTML}`;
+            pa.classList.remove('hidden');
+            window.print();
+            pa.classList.add('hidden');
+        }
+
+        /* =====================================================================
+         * 12. USERS & SETTINGS
+         * ===================================================================== */
+        function renderUsers(container) {
+            const users = Object.values(state.users);
+            container.innerHTML = `
+                <div class="bubble-card p-5 space-y-4 fade-in">
+                    <div class="flex justify-between items-center">
+                        <h3 class="font-bold text-[#173B70]">Users (${users.length})</h3>
+                        <button onclick="openUserModal()" class="bubble-btn px-4 py-2 bg-[#173B70] text-white text-xs font-semibold">Add User</button>
+                    </div>
+                    <table class="w-full text-sm text-left">
+                        <tbody class="divide-y divide-sky-100">
+                            ${users.map(u => `<tr><td class="py-2 font-medium">${escapeHtml(u.name)}</td><td class="py-2 font-mono text-xs">${escapeHtml(u.username)}</td><td class="py-2 text-xs font-bold text-[#2563EB]">${u.role}</td><td class="py-2 text-right">${u.id!==state.currentUser.id?`<button onclick="deleteUser('${u.id}')" class="text-rose-600 text-xs font-semibold">Delete</button>`:''}</td></tr>`).join('')}
+                        </tbody>
+                    </table>
+                </div>
+            `;
+        }
+
+        function openUserModal() {
+            openModal(`
+                <form onsubmit="saveUser(event)" class="p-6 space-y-3">
+                    <h3 class="text-base font-bold text-[#173B70]">Add User</h3>
+                    <input name="name" required placeholder="Full Name" class="bubble-input w-full px-4 py-2 text-sm">
+                    <input name="username" required placeholder="Username" class="bubble-input w-full px-4 py-2 text-sm">
+                    <input name="password" type="password" required minlength="4" placeholder="Password" class="bubble-input w-full px-4 py-2 text-sm">
+                    <select name="role" class="bubble-input w-full px-4 py-2 text-sm"><option value="Staff">Staff</option><option value="Admin">Admin</option></select>
+                    <div class="flex justify-end gap-2 pt-2">
+                        <button type="button" onclick="closeModal()" class="bubble-btn px-4 py-2 text-xs bg-slate-100">Cancel</button>
+                        <button type="submit" class="bubble-btn px-5 py-2 text-xs font-semibold bg-[#173B70] text-white">Create</button>
+                    </div>
+                </form>
+            `);
+        }
+
+        async function saveUser(e) {
+            e.preventDefault();
+            const fd = new FormData(e.target);
+            const id = 'u_' + Date.now();
+            await db.ref(`users/${id}`).set({ id, name: fd.get('name').trim(), username: fd.get('username').trim(), password: hashPassword(fd.get('password')), role: fd.get('role') });
+            closeModal();
+            showToast('User created in Firebase');
+        }
+
+        function deleteUser(id) {
+            confirmModal('Delete User', 'Delete this user?', async () => { await db.ref(`users/${id}`).remove(); showToast('User deleted', 'info'); });
+        }
+
+        function renderSettings(container) {
+            container.innerHTML = `
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 fade-in">
+                    <form onsubmit="changePassword(event)" class="bubble-card p-6 space-y-4">
+                        <h3 class="font-bold text-[#173B70]">Change Password</h3>
+                        <input name="oldPwd" type="password" required placeholder="Current Password" class="bubble-input w-full px-4 py-2 text-sm">
+                        <input name="newPwd" type="password" required minlength="4" placeholder="New Password" class="bubble-input w-full px-4 py-2 text-sm">
+                        <button type="submit" class="bubble-btn px-5 py-2 bg-[#173B70] text-white text-xs font-semibold">Update Password</button>
+                    </form>
+                    <div class="bubble-card p-6 space-y-4">
+                        <h3 class="font-bold text-[#173B70]">Firebase JSON Backup</h3>
+                        <div class="flex flex-wrap gap-2">
+                            <button onclick="exportBackup()" class="bubble-btn px-5 py-2 bg-[#2563EB] text-white text-xs font-semibold"><i class="fa-solid fa-download mr-1"></i> Export JSON Backup</button>
+                            <label class="bubble-btn px-5 py-2 bg-emerald-600 text-white text-xs font-semibold cursor-pointer">
+                                <i class="fa-solid fa-upload mr-1"></i> Import JSON Backup
+                                <input type="file" accept=".json" class="hidden" onchange="importBackup(event)">
+                            </label>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        async function changePassword(e) {
+            e.preventDefault();
+            const fd = new FormData(e.target);
+            const u = state.users[state.currentUser.id];
+            if (u.password !== hashPassword(fd.get('oldPwd'))) { showToast('Wrong current password', 'error'); return; }
+            await db.ref(`users/${u.id}/password`).set(hashPassword(fd.get('newPwd')));
+            e.target.reset();
+            showToast('Password updated!');
+        }
+
+        function exportBackup() {
+            const payload = { users: state.users, departments: state.departments, students: state.students, attendance: state.attendance, audit_logs: state.audit_logs };
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }));
+            a.download = `SCET_Firebase_Backup_${getTodayStr()}.json`;
+            a.click();
+            showToast('Backup downloaded!');
+        }
+
+        function importBackup(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            const r = new FileReader();
+            r.onload = async (ev) => {
+                try {
+                    const data = JSON.parse(ev.target.result);
+                    await db.ref('/').set(data);
+                    showToast('Backup restored to Firebase!');
+                } catch { showToast('Invalid JSON backup file', 'error'); }
+            };
+            r.readAsText(file);
+            e.target.value = '';
+        }
+
+        window.addEventListener('DOMContentLoaded', bootstrapFirebase);
+    </script>
+</body>
+</html>
